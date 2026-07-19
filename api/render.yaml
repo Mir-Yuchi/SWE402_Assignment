@@ -1,0 +1,15 @@
+# Render Blueprint for the churn prediction API.
+# In the Render dashboard: New > Blueprint, point it at this repo, and Render reads
+# this file. (Or create the Web Service manually with the same build/start commands.)
+services:
+  - type: web
+    name: churn-prediction-api
+    runtime: python
+    plan: free
+    # Commands run from the repo root, so the model/ folder and api package resolve.
+    buildCommand: pip install -r api/requirements.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.4"
