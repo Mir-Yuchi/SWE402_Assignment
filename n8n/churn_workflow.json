@@ -1,0 +1,158 @@
+{
+  "name": "Churn Retention Agent",
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "pinData": {},
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "churn",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "churn-retention-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Take the posted customer record and pass it straight through to the model.\nconst c = $json.body ?? $json;\nreturn [{ json: c }];"
+      },
+      "id": "node-prepare",
+      "name": "Prepare Customer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-RENDER-SERVICE.onrender.com/predict",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "node-http",
+      "name": "Call Prediction API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=A churn model scored this customer:\n- churn probability: {{ $json.churn_probability }}\n- risk tier: {{ $json.risk_tier }}\n- key factors: {{ JSON.stringify($json.top_factors) }}\n\nDecide whether to intervene. If the customer is at risk, draft ONE concise, personalized retention offer and a one-line reason. Reply with ONLY a JSON object: {\"action\": \"contact or monitor\", \"risk_tier\": \"...\", \"offer\": \"...\", \"reason\": \"...\"}.",
+        "options": {
+          "systemMessage": "You are a customer-retention specialist at a telecom company. Given a churn prediction and the customer's key attributes, recommend a realistic, targeted retention action. Be concise and practical."
+        }
+      },
+      "id": "node-agent",
+      "name": "AI Retention Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [660, 0]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash",
+        "options": {}
+      },
+      "id": "node-gemini",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [660, 220]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse the agent's JSON reply and attach the model's prediction for the alert.\nconst raw = String($json.output ?? '');\nlet d;\ntry { d = JSON.parse(raw.replace(/```json|```/g, '').trim()); }\ncatch (e) { d = { action: 'review', offer: raw, reason: 'agent output was not valid JSON' }; }\nconst pred = $('Call Prediction API').item.json;\nreturn [{ json: { ...d, risk_tier: pred.risk_tier, churn_probability: pred.churn_probability } }];"
+      },
+      "id": "node-parse",
+      "name": "Parse Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "node-respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1100, -140]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "cond-risk",
+              "leftValue": "={{ $json.risk_tier }}",
+              "rightValue": "low",
+              "operator": { "type": "string", "operation": "notEquals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if",
+      "name": "Check Risk",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1100, 60]
+    },
+    {
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "REPLACE_WITH_YOUR_CHAT_ID",
+        "text": "=Churn risk: {{ $json.risk_tier }} (p={{ $json.churn_probability }})\nAction: {{ $json.action }}\nOffer: {{ $json.offer }}\nReason: {{ $json.reason }}",
+        "additionalFields": {}
+      },
+      "id": "node-telegram",
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1320, 60]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [[{ "node": "Prepare Customer", "type": "main", "index": 0 }]]
+    },
+    "Prepare Customer": {
+      "main": [[{ "node": "Call Prediction API", "type": "main", "index": 0 }]]
+    },
+    "Call Prediction API": {
+      "main": [[{ "node": "AI Retention Agent", "type": "main", "index": 0 }]]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [[{ "node": "AI Retention Agent", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "AI Retention Agent": {
+      "main": [[{ "node": "Parse Decision", "type": "main", "index": 0 }]]
+    },
+    "Parse Decision": {
+      "main": [[
+        { "node": "Respond to Webhook", "type": "main", "index": 0 },
+        { "node": "Check Risk", "type": "main", "index": 0 }
+      ]]
+    },
+    "Check Risk": {
+      "main": [
+        [{ "node": "Send Telegram Alert", "type": "main", "index": 0 }],
+        []
+      ]
+    }
+  }
+}
