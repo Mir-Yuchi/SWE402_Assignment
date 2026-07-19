@@ -31,7 +31,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://YOUR-RENDER-SERVICE.onrender.com/predict",
+        "url": "https://churn-prediction-api-qsac.onrender.com/predict",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json) }}",

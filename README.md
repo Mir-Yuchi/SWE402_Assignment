@@ -5,6 +5,8 @@ it. A customer record enters an n8n workflow, a trained model scores churn risk,
 Gemini agent reasons over the result and drafts a retention action, and a Telegram alert is
 sent for at-risk customers.
 
+**Live prediction API:** <https://churn-prediction-api-qsac.onrender.com>
+
 ![Architecture](assets/architecture.png)
 
 ## How it works
@@ -66,7 +68,7 @@ curl localhost:8000/health
 2. In Render: **New → Blueprint** and select the repo (it reads `api/render.yaml`), or create a
    **Web Service** with build `pip install -r api/requirements.txt` and start
    `uvicorn api.main:app --host 0.0.0.0 --port $PORT`.
-3. Verify: `curl https://<your-service>.onrender.com/health`.
+3. Verify: `curl https://churn-prediction-api-qsac.onrender.com/health`.
 
 > The free tier sleeps when idle, so the first request after a pause can take ~30–50s.
 

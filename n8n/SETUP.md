@@ -27,10 +27,11 @@ action, and a Telegram alert is sent for at-risk customers.
    (If any node shows an "update available" chip, open it once — n8n migrates it
    automatically. Nothing else to change.)
 
-3. **Point the HTTP node at your API**
+3. **Prediction URL (already set)**
 
-   Open **Call Prediction API** and replace the URL host with your deployed service:
-   `https://<your-service>.onrender.com/predict`.
+   The **Call Prediction API** node is already pointed at the deployed service
+   (`https://churn-prediction-api-qsac.onrender.com/predict`). Only change it if you redeploy
+   under a different URL.
 
 4. **Connect Google Gemini**
 
